@@ -1,0 +1,33 @@
+{
+  "name": "helius-token-transfer-indexer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Take-home code sample: a streaming and backfill indexer for Solana token transfers, built on Helius LaserStream and Helius RPC. The workers only connect when RUN_LIVE=true; see README.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "typecheck:tests": "tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "check": "npm run typecheck && npm run typecheck:tests && npm run test"
+  },
+  "dependencies": {
+    "bs58": "^6.0.0",
+    "helius-laserstream": "^2.1.0",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^5.0.1",
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
+  }
+}

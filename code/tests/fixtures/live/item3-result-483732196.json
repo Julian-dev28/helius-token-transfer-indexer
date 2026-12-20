@@ -1,0 +1,18 @@
+{
+ "slot": 483732196,
+ "tally": {
+  "referencesMint=true inMintQuery=true": 2
+ },
+ "rows": [
+  {
+   "sig": "2YCvfBqRUAstZwaDsSp61whrTRrMyPcaEXtTWjBmBTNYNxi9eAwjghB7rBH2vDuZevW5yEcVuq8SnR5fjTUFTpPR",
+   "referencesMint": true,
+   "inMintQuery": true
+  },
+  {
+   "sig": "44aja6aGVM3iP5DMb9We1PJauGaV2DmjeuzbRcpCwKEMtzNDr1FVu3z5SWwDT1rwBeWaMeSpPGPB9mFhiKQnH6H6",
+   "referencesMint": true,
+   "inMintQuery": true
+  }
+ ]
+}

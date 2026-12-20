@@ -1,0 +1,39 @@
+{
+ "slot": 483732190,
+ "tally": {
+  "referencesMint=true inMintQuery=true": 5,
+  "referencesMint=false inMintQuery=false": 1
+ },
+ "rows": [
+  {
+   "sig": "5kpYxPijfN67cjVRQwiTyWD5WWSVukQm4DLR7bnEia7UHwVU7x9r26XpzzWwr62u1CxcTq8TVWZUFzJ6XnkE3fo7",
+   "referencesMint": true,
+   "inMintQuery": true
+  },
+  {
+   "sig": "5yoj6kCvSyXJAE1QAXdjJLrGnpFSDE3goM5YESEEFBhsghHbG3E5VLKU1myk8dwZS5p7wqyRu9JqkYnXa2PYYaR",
+   "referencesMint": false,
+   "inMintQuery": false
+  },
+  {
+   "sig": "3m8iXsVW65T3kAhNMRJ9WPSNMUdzkNc7BjwYCT7HjsTMtYAvJa1DPhsDb78eqi7cKLyDR6bzdox5jpEcDCeag8TZ",
+   "referencesMint": true,
+   "inMintQuery": true
+  },
+  {
+   "sig": "Eb8mmbgJQ47RPQWteYRPWoKfxcSZJJnXEZXczkFkYzK8sdLPvr7qgPVXb1DjduxUQEhCWVkycnzdDTAuG2AbXaU",
+   "referencesMint": true,
+   "inMintQuery": true
+  },
+  {
+   "sig": "55ogAJXsWkhMR6ZKzm7EZS4zo1vBTtGRrYesmgdgJf5cQHgj4bk3kRChWMoLTmRiRszUkr3h3sTwXAq9z7G8AQVy",
+   "referencesMint": true,
+   "inMintQuery": true
+  },
+  {
+   "sig": "4zbkHDcSNvEXvVyVywMAAKq3aHXCzqtsutN8cRnrsQLd4nwxKoi3SnqnPyiGWmXUeiamWZUPPjnbVEKsjwYwbHYw",
+   "referencesMint": true,
+   "inMintQuery": true
+  }
+ ]
+}

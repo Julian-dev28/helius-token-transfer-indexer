@@ -1,0 +1,29 @@
+{
+ "slot": 483732192,
+ "tally": {
+  "referencesMint=false inMintQuery=false": 3,
+  "referencesMint=true inMintQuery=true": 1
+ },
+ "rows": [
+  {
+   "sig": "4SX6VxeDEGa99fmYPHsix6sgoBabyG9JLGNxAGvNH2php7zVnQdi7XXtQkqXrqcpaB7UxM5uQwsE8esS1uCZpKB8",
+   "referencesMint": false,
+   "inMintQuery": false
+  },
+  {
+   "sig": "5kQZ5QvMqbYoRHYELKQKTi3rpkHGBWe9v2eeDtny5dwt6WUcUkx1kJ9Zw9KXZbRFzkepGjF8EioQsiP1a3Gp7DYQ",
+   "referencesMint": false,
+   "inMintQuery": false
+  },
+  {
+   "sig": "3ekpFCvKRH11iLWXfmW7YE9VPStSaqFthfbsLB8poxKQR3BSvphUjSZ5XnM3xJPV13kRdspntqX4AtmE1u39MqQn",
+   "referencesMint": true,
+   "inMintQuery": true
+  },
+  {
+   "sig": "5Rn69ynmhsstjefcqTwB2rrSGgpqieafxEQNTudB7dqfQr5PdWZP8wvj7FroZWyr1KxAATt2qfcxfGUJd7khF4oY",
+   "referencesMint": false,
+   "inMintQuery": false
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+*.local.mjs
+.env
+.env.*
+*.keypair.json
+!.env.example
