@@ -10,7 +10,7 @@ Run two workers that write to one Postgres table through one decoder.
 
 A token is identified on Solana by its mint address, and "mint" below means the token. I did not recommend the cheaper-looking backfill, a transaction-history query by mint (`getTransactionsForAddress`), because I measured it and it misses transfers. The details are in "Backfilling history".
 
-The working code is in `code/` (TypeScript, 329 tests). The snippets below are taken from it, trimmed where marked. The last section lists what I verified against live Helius and what I could not.
+The working code is in [`code/`](https://github.com/Julian-dev28/helius-token-transfer-indexer/tree/main/code) (TypeScript, 329 tests). The snippets below are taken from it, trimmed where marked. The last section lists what I verified against live Helius and what I could not.
 
 ## Five Solana facts this design depends on
 
