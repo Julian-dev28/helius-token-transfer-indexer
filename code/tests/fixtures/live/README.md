@@ -34,7 +34,7 @@ balance check), not these specific counts.
 2. **Instruction data is base58.** All 2,286 instruction `data` strings use only base58 characters.
 3. **v1 transactions are the majority.** 135 of 200. Without `maxSupportedTransactionVersion: 1` they are not returned.
 4. **The decoder matches the chain.** For the 118 successful mainnet transactions (125 USDC transfers), the net USDC flow the decoder reports for every token account equals that account's post-minus-pre balance in the transaction's metadata. 82 of the 200 had failed and moved nothing.
-5. **p-token `Batch`.** 2 of the 200 transactions move USDC through a `Batch` instruction (opcode 255), which packs several transfers into one. The balance check failed until the decoder parsed it. The layout was inferred from these transactions and confirmed against balances. It was not read from the token program's source.
+5. **p-token `Batch`.** 2 of the 200 transactions move USDC through a `Batch` instruction (opcode 255), which packs several transfers into one. The balance check failed until the decoder parsed it. The layout was worked out from these transactions and confirmed against balances. On 2026-12-22 it was compared with the token program's source (`process_batch` in `solana-program/token`, `pinocchio/program/src/processor/batch.rs`): the layout matched, and the parser was changed to accept accounts left over after the last inner instruction, as the program does.
 6. **The mint query misses transactions.** Across 5 blocks, 19 successful transactions changed a USDC balance. `getTransactionsForAddress(USDC mint)` returned the 15 that reference the mint account and none of the 4 that do not.
 7. **Block meta arrives after transactions.** On LaserStream devnet, in 78 of 78 slots.
 
@@ -90,6 +90,7 @@ a USDC account without transferring USDC.
 - **CPU:** parsing and decoding one block took 50 ms before the tracked-mint pre-filter and 2.8 ms after it, with the same transfers found.
 - **`getBlocks`:** rejects a range wider than 500,000 slots.
 - **Commitment gap** (`scripts/live/check-commitment-gap.mjs`, mainnet, epoch 1119): in 8 of 8 samples the `confirmed` slot equalled the `finalized` slot, and the `processed` slot was 0 or 1 slots ahead.
+- **Alpenglow activation date** (`scripts/live/check-vote-transactions.mjs`, mainnet, run 2026-12-22). SIMD-0326 says Alpenglow votes are no longer on-chain transactions, so the script counts transactions that touch the Vote program. All 15 blocks sampled from 2026-09-15 up to 13:36:05 UTC on 2026-10-21 (the first slots of epoch 1064) carried vote transactions, between 63 and 996 each. None of the 5 blocks sampled from 18:00 UTC on 2026-10-21 to 2026-12-20 carried any. That agrees with the reported activation on 2026-10-21 in epoch 1064, and narrows the switch to between 13:36 and 18:00 UTC.
 
 ## Not covered
 

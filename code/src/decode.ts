@@ -188,22 +188,25 @@ function resolveMintsFromOtherTransfers(events: TokenTransferEvent[]): void {
 }
 
 /**
- * Splits a p-token Batch instruction into its inner instructions, or returns
- * null if the bytes don't parse exactly (truncated header, data or account
- * list running past the end, or leftover accounts). See IX_BATCH in
- * constants.ts for the layout. Exported for direct testing.
+ * Splits a p-token Batch instruction into its inner instructions, following
+ * the token program's own `process_batch` (see IX_BATCH in constants.ts).
+ * Returns null for a batch the program itself rejects: no inner instruction,
+ * a truncated header, zero-length inner data, or data or accounts running
+ * past the end. Accounts left over after the last inner instruction are
+ * ignored, as the program ignores them. Exported for direct testing.
  */
 export function parseBatch(ix: NormalizedInstruction): NormalizedInstruction[] | null {
   const out: NormalizedInstruction[] = [];
   let offset = 1;
   let accountOffset = 0;
-  while (offset < ix.data.length) {
+  do {
     if (offset + 2 > ix.data.length) return null;
     const accountCount = ix.data[offset]!;
     const dataLen = ix.data[offset + 1]!;
     const start = offset + 2;
     const end = start + dataLen;
-    if (end > ix.data.length || accountOffset + accountCount > ix.accountIndexes.length) return null;
+    if (dataLen === 0 || end > ix.data.length) return null;
+    if (accountOffset + accountCount > ix.accountIndexes.length) return null;
     out.push({
       programIdIndex: ix.programIdIndex,
       accountIndexes: ix.accountIndexes.slice(accountOffset, accountOffset + accountCount),
@@ -211,8 +214,7 @@ export function parseBatch(ix: NormalizedInstruction): NormalizedInstruction[] |
     });
     offset = end;
     accountOffset += accountCount;
-  }
-  if (accountOffset !== ix.accountIndexes.length) return null;
+  } while (offset < ix.data.length);
   return out;
 }
 

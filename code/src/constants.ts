@@ -27,11 +27,13 @@ export const IX_TRANSFER_CHECKED = 12;
 // p-token upgrade page says indexers must parse it. Layout, after the 255
 // byte, repeated per inner instruction: [account_count u8][data_len u8]
 // [data ...], with the inner instructions' accounts laid end to end in the
-// outer instruction's account list. That layout was inferred from real
-// mainnet transactions (2026-12-20): each inner Transfer/TransferChecked
-// decoded this way matched the chain-recorded balance change to the unit.
-// It was not read from the p-token source. Only the original Token program
-// (now p-token) has it; Token-2022 does not.
+// outer instruction's account list. Source: `process_batch` in
+// github.com/solana-program/token, pinocchio/program/src/processor/batch.rs
+// (read 2026-12-22). It was first worked out from real mainnet transactions
+// (2026-12-20), where each inner Transfer/TransferChecked decoded this way
+// matched the chain-recorded balance change to the unit. Batches cannot
+// nest, and only the original Token program (now p-token) has the
+// instruction; Token-2022 does not.
 export const IX_BATCH = 255;
 
 // Major token mints this indexer tracks (checked 2026-12):

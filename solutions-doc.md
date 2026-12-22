@@ -10,7 +10,7 @@ Run two workers that write to one Postgres table through one decoder.
 
 A token is identified on Solana by its mint address, and "mint" below means the token. I did not recommend the cheaper-looking backfill, a transaction-history query by mint (`getTransactionsForAddress`), because I measured it and it misses transfers. The details are in "Backfilling history".
 
-The working code is in [`code/`](https://github.com/Julian-dev28/helius-token-transfer-indexer/tree/main/code) (TypeScript, 329 tests). The snippets below are taken from it, trimmed where marked. The last section lists what I verified against live Helius and what I could not.
+The working code is in [`code/`](https://github.com/Julian-dev28/helius-token-transfer-indexer/tree/main/code) (TypeScript, 331 tests). The snippets below are taken from it, trimmed where marked. The last section lists what I verified against live Helius and what I could not.
 
 ## Five Solana facts this design depends on
 
@@ -18,7 +18,7 @@ The working code is in [`code/`](https://github.com/Julian-dev28/helius-token-tr
 2. **There are two transfer instructions, and one does not name the token.** `TransferChecked` lists the mint among its accounts. The older `Transfer` lists only source, destination and authority. Any filter that looks for the mint address in a transaction's account list silently misses every plain `Transfer`. In my live sample, that was 1 in 5 USDC-moving transactions. This one fact drives both the streaming filter and the backfill choice.
 3. **Transfers are often nested.** A swap calls the token program from inside another program, so its transfers appear as inner instructions. A token-program `Batch` instruction can also pack several transfers into one. The decoder walks all three levels.
 4. **Slots are not blocks, and they are fast.** A slot is a time window for one block, and some slots are skipped. Mainnet ran at 4.4 to 4.7 slots per second when I measured it on 2026-12-20 (Helius's docs say about 200 ms per slot). Thirty days is 12.06 million slots.
-5. **Read at `finalized`.** Since the Alpenglow upgrade (mainnet, October 2026), `confirmed` and `finalized` refer to the same state, with a finality target of about 150 ms. I checked on mainnet: in 8 of 8 samples the `confirmed` and `finalized` slots were identical, and `finalized` was at most one slot behind the newest slot. There is no speed reason left to read data that a fork could still drop, so the pipeline never has to undo a row.
+5. **Read at `finalized`.** Since the Alpenglow upgrade (mainnet, 2026-10-21), `confirmed` and `finalized` refer to the same state, with a finality target of about 150 ms. I checked both on mainnet. Alpenglow takes validator votes off chain, and vote transactions stop appearing in blocks that afternoon. In 8 of 8 samples the `confirmed` and `finalized` slots were identical, and `finalized` was at most one slot behind the newest slot. There is no speed reason left to read data that a fork could still drop, so the pipeline never has to undo a row.
 
 ## Architecture
 
@@ -204,7 +204,7 @@ One row per transfer instruction, not per transaction, so a swap that moves a to
 
 **Verified on live Helius (2026-12-20).** The captured responses are saved in the repo and replayed by the test suite, with scripts to capture them again.
 
-- **The decoder matches the chain.** For 118 successful mainnet transactions, the net USDC flow the decoder reports for each token account equals the balance change the chain recorded. This check is how I found the `Batch` instruction: 2 of 200 real transactions used it, and my first decoder ignored it.
+- **The decoder matches the chain.** For 118 successful mainnet transactions, the net USDC flow the decoder reports for each token account equals the balance change the chain recorded. This check is how I found the `Batch` instruction: 2 of 200 real transactions used it, and my first decoder ignored it. I then read the token program's source, which confirmed the byte layout and showed one valid case my parser rejected, now fixed.
 - **The backfill runs against mainnet.** In one run it located the 30-day start slot. In a separate run over a 40-slot window of recent blocks, into a real Postgres server, it wrote 607 USDC and USDT transfer rows, and a second run over the same window did no work.
 - **The streaming consumer runs against LaserStream on devnet.** Every row it wrote had a timestamp, and it shut down cleanly.
 - **Recovery works against the real service.** I stopped the consumer for 313 slots and restarted it. It resumed from its checkpoint, wrote the 10 transfers it had missed, and created no duplicates.
@@ -215,7 +215,6 @@ One row per transfer instruction, not per transaction, so a swap that moves a to
 - **Mainnet LaserStream.** It needs a Business plan. The streaming checks ran on devnet, which uses the same API.
 - **A full 30-day backfill.** My largest run was 40 slots, so the runtime and credit figures are estimates.
 - **A dropped connection.** I tested a full restart. I did not exercise the SDK's own reconnect.
-- **The `Batch` byte layout.** I worked it out from real transactions and confirmed it against chain balances. I did not read it from the token program's source.
 - **Token-2022 fee transfers.** `TransferCheckedWithFee` is not decoded. USDC and USDT do not use it, but a fee-charging Token-2022 mint would need it.
 
 ## Questions I would ask before building

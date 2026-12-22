@@ -1,7 +1,7 @@
 // p-token Batch (discriminator 255) decoding. See IX_BATCH in
 // src/constants.ts. The first test uses the exact bytes of a batch observed
-// on mainnet (tests/fixtures/live/), so the layout this parser assumes is
-// pinned to real data, not just to bytes built by the same assumption.
+// on mainnet (tests/fixtures/live/), so the layout is pinned to real data.
+// The accept/reject cases follow the token program's own `process_batch`.
 import { describe, expect, it } from 'vitest';
 import { extractTokenTransfers, parseBatch } from '../../src/decode.js';
 import { IX_BATCH, TOKEN_PROGRAM_ID, TOKEN_2022_PROGRAM_ID } from '../../src/constants.js';
@@ -34,15 +34,19 @@ describe('parseBatch', () => {
     expect(inner!.map((ix) => Buffer.from(ix.data).readBigUInt64LE(1))).toEqual([34_459_908_372n, 314_537_533_946n]);
   });
 
-  it('returns an empty list for a batch with no inner instructions', () => {
-    expect(parseBatch({ programIdIndex: 0, accountIndexes: [], data: Uint8Array.from([IX_BATCH]) })).toEqual([]);
+  it('ignores accounts left over after the last inner instruction, as the program does', () => {
+    const data = batchData([{ accounts: 3, data: encodeTransferData(1n) }]);
+    const inner = parseBatch({ programIdIndex: 0, accountIndexes: [1, 2, 3, 4], data });
+    expect(inner!.map((ix) => ix.accountIndexes)).toEqual([[1, 2, 3]]);
   });
 
+  // Each of these is a batch the token program itself rejects.
   it.each([
+    ['no inner instructions', Uint8Array.from([IX_BATCH]), []],
     ['a header cut off after account_count', Uint8Array.from([IX_BATCH, 3]), [1, 2, 3]],
+    ['an inner instruction with zero-length data', Uint8Array.from([IX_BATCH, 3, 0]), [1, 2, 3]],
     ['data_len running past the end', Uint8Array.from([IX_BATCH, 3, 9, 3, 1]), [1, 2, 3]],
     ['account_count running past the account list', batchData([{ accounts: 4, data: encodeTransferData(1n) }]), [1, 2, 3]],
-    ['leftover accounts no inner instruction claims', batchData([{ accounts: 3, data: encodeTransferData(1n) }]), [1, 2, 3, 4]],
   ])('returns null for %s', (_label, data, accountIndexes) => {
     expect(parseBatch({ programIdIndex: 0, accountIndexes, data })).toBeNull();
   });
@@ -78,6 +82,17 @@ describe('extractTokenTransfers with a Batch instruction', () => {
       innerInstructions: new Map([[2, [{ programIdIndex: 0, accountIndexes: [1, 2, 3], data: batchData([{ accounts: 3, data: encodeTransferData(9n) }]) }]]]),
     });
     expect(extractTokenTransfers(tx, 'backfill').map((e) => e.instructionPath)).toEqual(['2.0/0']);
+  });
+
+  it('decodes a batch that was passed more accounts than its inner instructions use', () => {
+    const tx = makeTx({
+      accountKeys: keys,
+      topLevelInstructions: [{ programIdIndex: 0, accountIndexes: [1, 2, 3, 6], data: batchData([{ accounts: 3, data: encodeTransferData(42n) }]) }],
+      preTokenBalances: [balance(1, MINT, 6)],
+    });
+    expect(extractTokenTransfers(tx, 'stream').map((e) => [e.instructionPath, e.sourceTokenAccount, e.destinationTokenAccount, e.amountRaw])).toEqual([
+      ['0/0', A, B, 42n],
+    ]);
   });
 
   it('skips a malformed batch whole instead of half-decoding it', () => {

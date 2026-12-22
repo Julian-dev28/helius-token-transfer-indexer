@@ -122,7 +122,7 @@ longer, its saved checkpoint is too old, the subscription is rejected with
 
 ## What the tests cover
 
-329 tests. Coverage is 100% of lines, branches, functions and statements
+331 tests. Coverage is 100% of lines, branches, functions and statements
 in `src/`. The only code excluded is each worker's `main()` function, which
 is marked in the source and was run by hand against live services (see the
 next section).
@@ -170,6 +170,13 @@ produced each capture, and the commands to repeat every run.
 - **The decoder matches the chain.** Across 118 successful mainnet
   transactions, the net USDC flow the decoder reports for every token
   account equals the balance change the chain recorded for it.
+- **The `Batch` parser follows the token program's source.** The layout
+  was first worked out from 2 real mainnet transactions and checked against
+  chain balances. On 2026-12-22 it was compared with `process_batch` in
+  `solana-program/token` (`pinocchio/program/src/processor/batch.rs`). The
+  layout matched. The parser had rejected a batch with accounts left over
+  after its last inner instruction, which the program accepts, and that is
+  fixed.
 - **The block scan is complete where the mint query is not.** Over the same
   11 mainnet slots, the block scan found 50 transactions with USDC
   transfers. `getTransactionsForAddress` on the USDC mint returned 40 of
@@ -189,9 +196,6 @@ produced each capture, and the commands to repeat every run.
   streaming check ran on devnet, which uses the same API.
 - **No full 30-day scan was run.** The largest live run was 40 slots, so
   the cost figures above are estimates.
-- **The `Batch` layout was inferred, not sourced.** It was worked out from
-  real mainnet transactions and checked against chain balances. It was not
-  read from the token program's source.
 - **Token-2022 `TransferCheckedWithFee` is not decoded.** USDC and USDT are
   original Token-program mints and do not use it. A Token-2022 mint that
   charges transfer fees would need it.
