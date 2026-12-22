@@ -22,7 +22,7 @@ import {
   type SubscribeRequest,
   type SubscribeUpdate,
 } from 'helius-laserstream';
-import { TRACKED_MINTS, requireEnv, resolveTrackedMints } from './constants.js';
+import { TRACKED_MINTS, isEntrypoint, requireEnv, resolveTrackedMints } from './constants.js';
 import { type DbPool, createPool, fillBlockTime, getStreamCheckpoint, setStreamCheckpoint, upsertTransferEvents } from './db.js';
 import { extractTokenTransfers, fromLaserstreamUpdate, mintsTouched } from './decode.js';
 
@@ -304,12 +304,15 @@ async function main(): Promise<void> {
   process.on('SIGTERM', shutdown);
 }
 
-if (process.env.RUN_LIVE === 'true') {
-  main().catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
-} else {
-  console.log('streaming-consumer.ts loaded. Set RUN_LIVE=true to actually connect.');
+// Runs only when this file is the script Node was started with, never on import.
+if (isEntrypoint(import.meta.url)) {
+  if (process.env.RUN_LIVE === 'true') {
+    main().catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+  } else {
+    console.log('streaming-consumer: nothing started. Set RUN_LIVE=true to run it.');
+  }
 }
 /* v8 ignore stop */

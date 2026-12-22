@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import bs58 from 'bs58';
 
 // Program IDs are well-known, stable constants (unchanged since the Token-2022
@@ -70,6 +72,21 @@ export function resolveTrackedMints(env: Record<string, string | undefined>): Re
     mints[symbol] = mint;
   }
   return mints;
+}
+
+/**
+ * True when the module at `moduleUrl` is the script Node was started with,
+ * and false when it was imported. Each worker checks this before it runs, so
+ * importing a worker (from a test or a script) never starts it, whatever is
+ * in the environment.
+ */
+export function isEntrypoint(moduleUrl: string, entryPath: string | undefined = process.argv[1]): boolean {
+  if (!entryPath) return false;
+  try {
+    return pathToFileURL(realpathSync(entryPath)).href === moduleUrl;
+  } catch {
+    return false; // the entry path does not exist on disk (e.g. `node -e`)
+  }
 }
 
 /** Reads a required environment variable, failing at startup with its name if it is unset. */

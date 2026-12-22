@@ -40,7 +40,7 @@ import {
   upsertBackfillProgress,
   upsertTransferEvents,
 } from './db.js';
-import { TRACKED_MINTS, requireEnv, resolveTrackedMints } from './constants.js';
+import { TRACKED_MINTS, isEntrypoint, requireEnv, resolveTrackedMints } from './constants.js';
 import { extractTokenTransfers, fromHeliusFullEntry, type HeliusFullTransactionEntry } from './decode.js';
 import { HttpError, NonRetryableError, RateLimiter, withRetry } from './retry.js';
 
@@ -271,12 +271,15 @@ async function main(): Promise<void> {
   if (failures > 0) process.exitCode = 1;
 }
 
-if (process.env.RUN_LIVE === 'true') {
-  main().catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
-} else {
-  console.log('backfill-worker.ts loaded. Set RUN_LIVE=true to actually run it.');
+// Runs only when this file is the script Node was started with, never on import.
+if (isEntrypoint(import.meta.url)) {
+  if (process.env.RUN_LIVE === 'true') {
+    main().catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+  } else {
+    console.log('backfill-worker: nothing started. Set RUN_LIVE=true to run it.');
+  }
 }
 /* v8 ignore stop */

@@ -5,8 +5,9 @@ and a backfill worker that index Solana token transfers (SPL Token and
 Token-2022) into Postgres, built on Helius LaserStream and Helius RPC.
 
 Everything in "Commands" runs with no network access, no API key and no
-Postgres server. The workers themselves do nothing unless `RUN_LIVE=true`,
-so they never connect by accident.
+Postgres server. A worker starts only when it is the script Node was
+launched with and `RUN_LIVE=true` is set. Importing one, from a test or a
+script, never starts it.
 
 ## Setup
 
@@ -28,6 +29,7 @@ a dependency from running install scripts you have not read.
 | `npm run test:coverage` | The test suite with coverage. Fails below 95% on any metric; currently 100% on all four. |
 | `npm test` / `npm run test:watch` | The test suite once, or in watch mode. |
 | `npm run build` | Compiles `src/` to `dist/`, for running the workers. |
+| `scripts/demo.sh` | Live end-to-end demo against Helius and a throwaway local Postgres. Needs an API key and the Postgres tools. See `../RESULTS.md` for a recorded run. |
 
 ## Project layout
 
@@ -122,7 +124,7 @@ longer, its saved checkpoint is too old, the subscription is rejected with
 
 ## What the tests cover
 
-331 tests. Coverage is 100% of lines, branches, functions and statements
+339 tests. Coverage is 100% of lines, branches, functions and statements
 in `src/`. The only code excluded is each worker's `main()` function, which
 is marked in the source and was run by hand against live services (see the
 next section).
@@ -181,20 +183,26 @@ produced each capture, and the commands to repeat every run.
   11 mainnet slots, the block scan found 50 transactions with USDC
   transfers. `getTransactionsForAddress` on the USDC mint returned 40 of
   them. None of the 10 it missed references the mint account.
-- **The compiled workers ran against a real Postgres 14 server.** The block
-  scan wrote 607 USDC and USDT transfer rows from 40 mainnet slots, and a
-  second run did no work. The streaming consumer ran on LaserStream devnet,
-  wrote rows with timestamps, and exited cleanly on SIGTERM.
-- **Checkpoint recovery works against the real service.** The consumer was
-  stopped for 313 slots and restarted. It resumed from its checkpoint,
-  wrote 10 transfers from the slots it had missed, and created no duplicate
-  rows.
+- **The compiled workers ran against a real Postgres 14 server.** In the
+  recorded run (`../RESULTS.md`, 2026-12-22), the block scan wrote 3,449
+  USDC and USDT transfer rows from 40 mainnet slots, and a second run did
+  no work. The streaming consumer ran on LaserStream devnet, wrote rows
+  with timestamps, and exited cleanly on SIGTERM.
+- **Recovery loses nothing, checked against the backfill.** In the same
+  run the consumer was stopped for 222 slots and restarted. It resumed from
+  its checkpoint and wrote the 6 transfers it had missed. A block scan of
+  the same 640 devnet slots into a separate, empty database then produced
+  the same 23 rows, identical in every column.
+- **The mint-query gap, on a larger sample.** In the same run, over 40
+  mainnet slots, `getTransactionsForAddress` on the USDC mint returned
+  1,286 of the 1,456 transactions with a USDC transfer that the block scan
+  found, and none that the block scan missed.
 
 ## Known limitations
 
 - **Mainnet LaserStream was not tested.** It needs a Business plan. Every
   streaming check ran on devnet, which uses the same API.
-- **No full 30-day scan was run.** The largest live run was 40 slots, so
+- **No full 30-day scan was run.** The largest mainnet run was 40 slots, so
   the cost figures above are estimates.
 - **Token-2022 `TransferCheckedWithFee` is not decoded.** USDC and USDT are
   original Token-program mints and do not use it. A Token-2022 mint that

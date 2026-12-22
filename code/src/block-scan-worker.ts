@@ -29,7 +29,7 @@ import {
   upsertTransferEvents,
   type DbPool,
 } from './db.js';
-import { TRACKED_MINTS, requireEnv, resolveTrackedMints } from './constants.js';
+import { TRACKED_MINTS, isEntrypoint, requireEnv, resolveTrackedMints } from './constants.js';
 import { extractTokenTransfers, fromHeliusFullEntry, type HeliusFullTransactionEntry } from './decode.js';
 import { HttpError, NonRetryableError, RateLimiter, withRetry } from './retry.js';
 import type { TokenTransferEvent } from './types.js';
@@ -241,18 +241,22 @@ export async function findStartSlot(rpc: BlockScanRpc, tipSlot: number, cutoffUn
  * Real JSON-RPC client: rate-limited, retried with full jitter on 429/5xx and
  * transport errors. A skipped slot comes back as null. Any other RPC error is
  * permanent and not retried, except -32004 ("block not available"), which a
- * node can return transiently.
+ * node can return transiently. `rpcUrl` is the endpoint without the API key;
+ * it defaults to Helius mainnet and can point at devnet or a dedicated node.
  */
+export const DEFAULT_RPC_URL = 'https://mainnet.helius-rpc.com';
+
 export function createHeliusBlockScanRpc(
   apiKey: string,
   limiter: RateLimiter,
   fetchImpl: typeof fetch = fetch,
   retryOptions: Parameters<typeof withRetry>[1] = {},
+  rpcUrl: string = DEFAULT_RPC_URL,
 ): BlockScanRpc {
   const call = async <T>(method: string, params: unknown[], nullOnSkipped = false): Promise<T | null> => {
     await limiter.acquire();
     return withRetry(async () => {
-      const response = await fetchImpl(`https://mainnet.helius-rpc.com/?api-key=${apiKey}`, {
+      const response = await fetchImpl(`${rpcUrl}/?api-key=${apiKey}`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
@@ -339,7 +343,7 @@ async function main(): Promise<void> {
   const requestsPerSecond = Number(process.env.BLOCK_SCAN_RPS ?? 150);
   const pool = createPool();
   // One limiter shared by every shard, so the whole scan stays under the plan's rate limit.
-  const rpc = createHeliusBlockScanRpc(apiKey, new RateLimiter(requestsPerSecond));
+  const rpc = createHeliusBlockScanRpc(apiKey, new RateLimiter(requestsPerSecond), fetch, {}, process.env.HELIUS_RPC_URL || DEFAULT_RPC_URL);
   const plan = await planBlockScan(pool, rpc, { shards, window: parseSlotWindow(process.env) });
   console.log(`block scan (${plan.mode}): ${plan.ranges.length} range(s), slots ${plan.ranges[0]![0]} to ${plan.ranges.at(-1)![1]}`);
   const { failures } = await runBlockScan(pool, rpc, plan.ranges, {
@@ -350,12 +354,15 @@ async function main(): Promise<void> {
   if (failures > 0) process.exitCode = 1;
 }
 
-if (process.env.RUN_LIVE === 'true') {
-  main().catch((err) => {
-    console.error(err);
-    process.exit(1);
-  });
-} else {
-  console.log('block-scan-worker.ts loaded. Set RUN_LIVE=true to actually run it.');
+// Runs only when this file is the script Node was started with, never on import.
+if (isEntrypoint(import.meta.url)) {
+  if (process.env.RUN_LIVE === 'true') {
+    main().catch((err) => {
+      console.error(err);
+      process.exit(1);
+    });
+  } else {
+    console.log('block-scan-worker: nothing started. Set RUN_LIVE=true to run it.');
+  }
 }
 /* v8 ignore stop */

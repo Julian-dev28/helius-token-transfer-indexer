@@ -280,6 +280,12 @@ describe('createHeliusBlockScanRpc', () => {
     expect(String((f as any).calls[0][0])).toBe('https://mainnet.helius-rpc.com/?api-key=K');
   });
 
+  it('sends requests to the given endpoint when one is passed, e.g. devnet', async () => {
+    const f = sequencedFetch([jsonResponse(200, { result: 5 })]);
+    expect(await createHeliusBlockScanRpc('K', new RateLimiter(100), f, fast, 'https://devnet.helius-rpc.com').getSlot()).toBe(5);
+    expect(String((f as any).calls[0][0])).toBe('https://devnet.helius-rpc.com/?api-key=K');
+  });
+
   it('getBlocks passes the inclusive range at finalized commitment', async () => {
     const f = sequencedFetch([jsonResponse(200, { result: [1, 2] })]);
     expect(await createHeliusBlockScanRpc('K', new RateLimiter(100), f, fast).getBlocks(1, 9)).toEqual([1, 2]);

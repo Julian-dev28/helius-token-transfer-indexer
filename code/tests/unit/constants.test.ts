@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import bs58 from 'bs58';
 import {
+  isEntrypoint,
   IX_TRANSFER,
   IX_TRANSFER_CHECKED,
   TOKEN_2022_PROGRAM_ID,
@@ -89,5 +91,53 @@ describe('resolveTrackedMints', () => {
     ['a truncated address', `USDC=${USDC.slice(0, 20)}`, 'is not a 32-byte address'],
   ])('rejects %s', (_name, value, message) => {
     expect(() => resolveTrackedMints({ TRACKED_MINTS: value })).toThrow(message);
+  });
+});
+
+describe('isEntrypoint', () => {
+  const thisFile = fileURLToPath(import.meta.url);
+
+  it('is true when the module is the script Node was started with', () => {
+    expect(isEntrypoint(import.meta.url, thisFile)).toBe(true);
+  });
+
+  it('is false when a different script was started, i.e. the module was imported', () => {
+    expect(isEntrypoint(import.meta.url, fileURLToPath(new URL('./db.test.ts', import.meta.url)))).toBe(false);
+  });
+
+  it('is false when there is no entry script, or its path does not exist', () => {
+    expect(isEntrypoint(import.meta.url, '')).toBe(false);
+    expect(isEntrypoint(import.meta.url, '/no/such/file.js')).toBe(false);
+  });
+
+  it('defaults to process.argv[1], so it is false under the test runner', () => {
+    expect(isEntrypoint(import.meta.url)).toBe(false);
+  });
+});
+
+describe('importing a worker never starts it', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  const workers: Array<[string, () => Promise<unknown>]> = [
+    ['streaming-consumer', () => import('../../src/streaming-consumer.js')],
+    ['block-scan-worker', () => import('../../src/block-scan-worker.js')],
+    ['backfill-worker', () => import('../../src/backfill-worker.js')],
+  ];
+
+  it.each(workers)('%s stays idle on import even with RUN_LIVE=true and no credentials set', async (_name, load) => {
+    vi.stubEnv('RUN_LIVE', 'true');
+    vi.stubEnv('HELIUS_API_KEY', '');
+    vi.stubEnv('DATABASE_URL', '');
+    const exit = vi.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.resetModules();
+    await load();
+    // main() would fail on the missing env vars and exit; give it a tick to try.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(exit).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
   });
 });
