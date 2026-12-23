@@ -41,7 +41,7 @@ import {
   upsertTransferEvents,
 } from './db.js';
 import { TRACKED_MINTS, isEntrypoint, requireEnv, resolveTrackedMints } from './constants.js';
-import { extractTokenTransfers, fromHeliusFullEntry, type HeliusFullTransactionEntry } from './decode.js';
+import { extractTokenTransfers, fromHeliusFullEntry, onlyTrackedMints, type HeliusFullTransactionEntry } from './decode.js';
 import { HttpError, NonRetryableError, RateLimiter, withRetry } from './retry.js';
 
 export const THIRTY_DAYS_SECONDS = 30 * 24 * 60 * 60;
@@ -154,9 +154,15 @@ export async function backfillMint(
   mint: string,
   pool: DbPool,
   http: BackfillHttpClient,
-  opts: { now?: () => number; onPageFetched?: (info: { pagesFetched: number; eventsWritten: number }) => void } = {},
+  opts: {
+    now?: () => number;
+    onPageFetched?: (info: { pagesFetched: number; eventsWritten: number }) => void;
+    /** Mints whose transfers are kept. Defaults to this worker's own mint. */
+    trackedMints?: Set<string>;
+  } = {},
 ): Promise<BackfillMintSummary> {
   const now = opts.now ?? Date.now;
+  const trackedMints = opts.trackedMints ?? new Set([mint]);
   const existing = await getBackfillProgress(pool, mint);
 
   if (existing?.status === 'done') {
@@ -186,7 +192,8 @@ export async function backfillMint(
       }
       const tx = fromHeliusFullEntry(entry);
       if (!tx) continue;
-      const events = extractTokenTransfers(tx, 'backfill');
+      // Same rule as the stream and the block scan: tracked mints only.
+      const events = onlyTrackedMints(extractTokenTransfers(tx, 'backfill'), trackedMints);
       if (events.length === 0) continue;
       eventsWritten += await upsertTransferEvents(pool, events);
     }
@@ -224,8 +231,11 @@ export async function runBackfill(
   opts: { now?: () => number } = {},
 ): Promise<RunBackfillResult> {
   const entries = Object.entries(trackedMints);
+  // One page for mint A can carry a transfer of mint B, so each per-mint
+  // worker keeps transfers of every tracked mint, not only its own.
+  const tracked = new Set(Object.values(trackedMints));
   const summaries = await Promise.allSettled(
-    entries.map(([symbol, mint]) => backfillMint(symbol, mint, pool, httpClientFor(symbol, mint), opts)),
+    entries.map(([symbol, mint]) => backfillMint(symbol, mint, pool, httpClientFor(symbol, mint), { ...opts, trackedMints: tracked })),
   );
 
   for (const [i, result] of summaries.entries()) {

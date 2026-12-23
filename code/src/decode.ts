@@ -218,6 +218,17 @@ export function parseBatch(ix: NormalizedInstruction): NormalizedInstruction[] |
   return out;
 }
 
+/**
+ * Keeps only transfers of tracked mints. A matched transaction usually moves
+ * other tokens too (the other leg of a swap), and a transfer whose mint could
+ * not be resolved cannot be attributed to a tracked mint. Every write path
+ * applies this, so the table holds the same rows for a transaction whichever
+ * worker wrote it.
+ */
+export function onlyTrackedMints(events: TokenTransferEvent[], trackedMints: Set<string>): TokenTransferEvent[] {
+  return events.filter((e) => e.mint !== null && trackedMints.has(e.mint));
+}
+
 /** Resolves the mints this transaction's accountInclude/matchMints filter actually matched on, for logging and as a sanity check against TRACKED_MINTS. */
 export function mintsTouched(tx: NormalizedTransaction): Set<string> {
   const mints = new Set<string>();

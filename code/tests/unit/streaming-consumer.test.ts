@@ -303,6 +303,65 @@ describe('startStreamingConsumer', () => {
     expect(fake.capturedRequest!.transactions!['major-token-transfers']!.accountInclude).toEqual([customMint]);
   });
 
+  it('writes only tracked-mint transfers from a matched transaction, as the block scan does', async () => {
+    // A swap: one leg moves a tracked mint, the other leg moves another token.
+    const otherMint = keyFromSeed(555);
+    const otherSource = keyFromSeed(556);
+    const otherDest = keyFromSeed(557);
+    const fake = new FakeLaserStream();
+    await startStreamingConsumer({ pool: db.pool, config: FAKE_CONFIG, subscribeFn: fake.subscribeFn, exit: vi.fn() });
+
+    await fake.emit(
+      makeStreamTransactionUpdate({
+        slot: 900n,
+        signature: signatureFromSeed(90),
+        accountKeys: [TOKEN_PROGRAM_ID, SOURCE, MINT_A, DEST, AUTH, otherSource, otherMint, otherDest],
+        instructions: [
+          { programIdIndex: 0, accounts: [1, 2, 3, 4], data: encodeTransferCheckedData(5n, 6) },
+          { programIdIndex: 0, accounts: [5, 6, 7, 4], data: encodeTransferCheckedData(7n, 9) },
+        ],
+        preTokenBalances: [
+          { accountIndex: 1, mint: MINT_A, decimals: 6 },
+          { accountIndex: 3, mint: MINT_A, decimals: 6 },
+          { accountIndex: 5, mint: otherMint, decimals: 9 },
+          { accountIndex: 7, mint: otherMint, decimals: 9 },
+        ],
+      }),
+    );
+
+    const rows = await db.pool.query<{ mint: string; instruction_path: string }>(
+      'SELECT mint, instruction_path FROM token_transfers ORDER BY instruction_path',
+    );
+    expect(rows.rows).toEqual([{ mint: MINT_A, instruction_path: '0' }]);
+  });
+
+  it('writes nothing, and leaves the checkpoint alone, when a matched transaction transfers only other tokens', async () => {
+    // The transaction holds a tracked-mint account (so matchMints delivers
+    // it) but the only transfer in it is of another token.
+    const otherMint = keyFromSeed(565);
+    const fake = new FakeLaserStream();
+    await startStreamingConsumer({ pool: db.pool, config: FAKE_CONFIG, subscribeFn: fake.subscribeFn, exit: vi.fn() });
+
+    await fake.emit(
+      makeStreamTransactionUpdate({
+        slot: 910n,
+        signature: signatureFromSeed(91),
+        accountKeys: [TOKEN_PROGRAM_ID, SOURCE, otherMint, DEST, AUTH, keyFromSeed(566)],
+        instructions: [{ programIdIndex: 0, accounts: [1, 2, 3, 4], data: encodeTransferCheckedData(7n, 9) }],
+        preTokenBalances: [
+          { accountIndex: 1, mint: otherMint, decimals: 9 },
+          { accountIndex: 3, mint: otherMint, decimals: 9 },
+          { accountIndex: 5, mint: MINT_A, decimals: 6 },
+        ],
+      }),
+    );
+
+    const rows = await db.pool.query('SELECT 1 FROM token_transfers');
+    expect(rows.rows).toHaveLength(0);
+    const checkpoint = await db.pool.query('SELECT 1 FROM stream_checkpoints');
+    expect(checkpoint.rows).toHaveLength(0);
+  });
+
   describe('error handling', () => {
     it('on a generic stream error, closes the pool and exits with code 1', async () => {
       const fake = new FakeLaserStream();

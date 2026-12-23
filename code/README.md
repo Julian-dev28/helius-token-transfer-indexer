@@ -124,7 +124,7 @@ longer, its saved checkpoint is too old, the subscription is rejected with
 
 ## What the tests cover
 
-339 tests. Coverage is 100% of lines, branches, functions and statements
+345 tests. Coverage is 100% of lines, branches, functions and statements
 in `src/`. The only code excluded is each worker's `main()` function, which
 is marked in the source and was run by hand against live services (see the
 next section).
@@ -198,6 +198,26 @@ produced each capture, and the commands to repeat every run.
   of the 627 transactions with a USDC transfer that the block scan found,
   and none that the block scan missed. An earlier run of the same script
   got 1,286 of 1,456.
+
+## Changed after submission (2026-12-23)
+
+One fix, made after the document was sent. The streaming consumer wrote every
+token transfer in a matched transaction, including the other leg of a swap,
+while the block scan kept only tracked mints. No tracked transfer was lost,
+but the two paths stored different rows for the same transaction. On the 200
+mainnet transactions saved under `tests/fixtures/live/`, 61 of the 86 with
+token transfers also carry transfers of other tokens (188 such rows against
+134 for USDC and USDT). All three write paths now apply the same filter,
+`onlyTrackedMints` in `src/decode.ts`. Six tests cover it (339 became 345),
+and they fail against the code as submitted.
+
+A database filled by the earlier consumer keeps its other-token rows: the
+upsert never changes or removes an existing row. Remove them once with
+`DELETE FROM token_transfers WHERE mint IS NULL OR mint NOT IN (<tracked mints>)`.
+
+`RESULTS.md` and the video record the run before this change. Its row-for-row
+match between the stream and the block scan was on devnet, where the matched
+transactions were plain USDC transfers.
 
 ## Known limitations
 

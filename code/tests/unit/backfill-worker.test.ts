@@ -361,6 +361,51 @@ describe('runBackfill', () => {
     await db.close();
   });
 
+  it('keeps a transfer of another tracked mint found on this mint\'s page, and drops untracked mints', async () => {
+    const mintA = keyFromSeed(20);
+    const mintB = keyFromSeed(21);
+    const untracked = keyFromSeed(22);
+    // One transaction returned by the query for mint A. It moves A, B and an
+    // untracked token.
+    const swap = makeHeliusEntry({
+      slot: 5,
+      blockTime: Math.floor(Date.now() / 1000),
+      signature: signatureStringFromSeed(20_001),
+      accountKeys: [TOKEN_PROGRAM_ID, SOURCE, mintA, DEST, AUTH, mintB, untracked],
+      instructions: [
+        { programIdIndex: 0, accounts: [1, 2, 3, 4], data: encodeTransferCheckedData(1n, 6) },
+        { programIdIndex: 0, accounts: [1, 5, 3, 4], data: encodeTransferCheckedData(2n, 6) },
+        { programIdIndex: 0, accounts: [1, 6, 3, 4], data: encodeTransferCheckedData(3n, 6) },
+      ],
+    });
+    const httpFor = createPerMintQueueHttpClient({ [mintA]: [makePage([swap], null)], [mintB]: [makePage([], null)] });
+
+    const { failures } = await runBackfill(db.pool, { A: mintA, B: mintB }, httpFor, { now: () => Date.now() });
+    expect(failures).toBe(0);
+
+    const rows = await db.pool.query<{ mint: string }>('SELECT mint FROM token_transfers ORDER BY instruction_path');
+    expect(rows.rows.map((r) => r.mint)).toEqual([mintA, mintB]);
+  });
+
+  it('backfillMint on its own keeps only its own mint', async () => {
+    const mintA = keyFromSeed(30);
+    const other = keyFromSeed(31);
+    const swap = makeHeliusEntry({
+      slot: 6,
+      blockTime: Math.floor(Date.now() / 1000),
+      signature: signatureStringFromSeed(30_001),
+      accountKeys: [TOKEN_PROGRAM_ID, SOURCE, mintA, DEST, AUTH, other],
+      instructions: [
+        { programIdIndex: 0, accounts: [1, 2, 3, 4], data: encodeTransferCheckedData(1n, 6) },
+        { programIdIndex: 0, accounts: [1, 5, 3, 4], data: encodeTransferCheckedData(2n, 6) },
+      ],
+    });
+    const summary = await backfillMint('A', mintA, db.pool, createQueueHttpClient([makePage([swap], null)]), { now: () => Date.now() });
+    expect(summary.eventsWritten).toBe(1);
+    const rows = await db.pool.query<{ mint: string }>('SELECT mint FROM token_transfers');
+    expect(rows.rows).toEqual([{ mint: mintA }]);
+  });
+
   it('backfills multiple mints in parallel without cross-contaminating rows', async () => {
     const mintA = keyFromSeed(10);
     const mintB = keyFromSeed(11);

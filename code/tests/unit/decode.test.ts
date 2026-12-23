@@ -6,6 +6,7 @@ import {
   fromHeliusFullEntry,
   fromLaserstreamUpdate,
   mintsTouched,
+  onlyTrackedMints,
   readUInt64LE,
   type HeliusFullTransactionEntry,
 } from '../../src/decode.js';
@@ -597,6 +598,29 @@ describe('extractTokenTransfers', () => {
       ),
       { numRuns: 100 },
     );
+  });
+});
+
+describe('onlyTrackedMints', () => {
+  const event = (mint: string | null, path: string) =>
+    extractTokenTransfers(
+      makeTx({
+        accountKeys: [TOKEN_PROGRAM_ID, SOURCE_ATA, DEST_ATA, WALLET_A],
+        topLevelInstructions: [{ programIdIndex: 0, accountIndexes: [1, 2, 3], data: encodeTransferData(1n) }],
+        preTokenBalances: mint === null ? [] : [balance(1, mint, 6)],
+      }),
+      'stream',
+    ).map((e) => ({ ...e, instructionPath: path }))[0]!;
+
+  it('keeps tracked mints and drops other mints and unresolved (null) mints', () => {
+    const events = [event(MINT_USDC, '0'), event(keyFromSeed(99), '1'), event(null, '2'), event(MINT_USDT, '3')];
+    expect(events.map((e) => e.mint)).toEqual([MINT_USDC, keyFromSeed(99), null, MINT_USDT]);
+    const kept = onlyTrackedMints(events, new Set([MINT_USDC, MINT_USDT]));
+    expect(kept.map((e) => e.instructionPath)).toEqual(['0', '3']);
+  });
+
+  it('returns nothing when no mint is tracked', () => {
+    expect(onlyTrackedMints([event(MINT_USDC, '0')], new Set())).toEqual([]);
   });
 });
 

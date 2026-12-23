@@ -24,7 +24,7 @@ import {
 } from 'helius-laserstream';
 import { TRACKED_MINTS, isEntrypoint, requireEnv, resolveTrackedMints } from './constants.js';
 import { type DbPool, createPool, fillBlockTime, getStreamCheckpoint, setStreamCheckpoint, upsertTransferEvents } from './db.js';
-import { extractTokenTransfers, fromLaserstreamUpdate, mintsTouched } from './decode.js';
+import { extractTokenTransfers, fromLaserstreamUpdate, mintsTouched, onlyTrackedMints } from './decode.js';
 
 export const CONSUMER_NAME = 'major-token-transfers';
 export const MAX_BLOCK_TIME_CACHE = 10_000;
@@ -216,7 +216,10 @@ export async function startStreamingConsumer(
       console.warn(`tx ${tx.signature} matched the filter but touched no tracked mint:`, [...touched]);
     }
 
-    const events = extractTokenTransfers(tx, 'stream');
+    // A matched transaction usually moves other tokens too (the other leg of
+    // a swap). Keep only tracked mints, exactly as the block scan does, so the
+    // table holds the same rows whichever worker wrote them.
+    const events = onlyTrackedMints(extractTokenTransfers(tx, 'stream'), trackedMintSet);
     if (events.length === 0) return;
 
     await upsertTransferEvents(pool, events);

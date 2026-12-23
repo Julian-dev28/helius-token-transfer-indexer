@@ -30,7 +30,7 @@ import {
   type DbPool,
 } from './db.js';
 import { TRACKED_MINTS, isEntrypoint, requireEnv, resolveTrackedMints } from './constants.js';
-import { extractTokenTransfers, fromHeliusFullEntry, type HeliusFullTransactionEntry } from './decode.js';
+import { extractTokenTransfers, fromHeliusFullEntry, onlyTrackedMints, type HeliusFullTransactionEntry } from './decode.js';
 import { HttpError, NonRetryableError, RateLimiter, withRetry } from './retry.js';
 import type { TokenTransferEvent } from './types.js';
 
@@ -92,9 +92,7 @@ export function transfersInBlock(slot: number, block: RawBlock, trackedMints: Se
     if (entry.meta?.err || !touchesTrackedMint(entry.meta, trackedMints)) continue;
     const tx = fromHeliusFullEntry(entry);
     if (!tx) continue;
-    for (const ev of extractTokenTransfers(tx, 'backfill')) {
-      if (ev.mint !== null && trackedMints.has(ev.mint)) events.push(ev);
-    }
+    events.push(...onlyTrackedMints(extractTokenTransfers(tx, 'backfill'), trackedMints));
   }
   return events;
 }
