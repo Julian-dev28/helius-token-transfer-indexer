@@ -29,7 +29,7 @@ a dependency from running install scripts you have not read.
 | `npm run test:coverage` | The test suite with coverage. Fails below 95% on any metric; currently 100% on all four. |
 | `npm test` / `npm run test:watch` | The test suite once, or in watch mode. |
 | `npm run build` | Compiles `src/` to `dist/`, for running the workers. |
-| `scripts/demo.sh` | Live end-to-end demo against Helius and a throwaway local Postgres. Needs an API key and the Postgres tools. See `../RESULTS.md` for a recorded run. |
+| `scripts/demo.sh` | One end-to-end run: the tests offline, then the backfill live on mainnet and the stream live on devnet, into a throwaway local Postgres. Needs an API key and the Postgres tools. See `../RESULTS.md` for a recorded run. |
 
 ## Project layout
 
@@ -184,19 +184,20 @@ produced each capture, and the commands to repeat every run.
   transfers. `getTransactionsForAddress` on the USDC mint returned 40 of
   them. None of the 10 it missed references the mint account.
 - **The compiled workers ran against a real Postgres 14 server.** In the
-  recorded run (`../RESULTS.md`, 2026-12-22), the block scan wrote 3,449
+  recorded run (`../RESULTS.md`, 2026-12-23), the block scan wrote 1,494
   USDC and USDT transfer rows from 40 mainnet slots, and a second run did
   no work. The streaming consumer ran on LaserStream devnet, wrote rows
   with timestamps, and exited cleanly on SIGTERM.
 - **Recovery loses nothing, checked against the backfill.** In the same
-  run the consumer was stopped for 222 slots and restarted. It resumed from
-  its checkpoint and wrote the 6 transfers it had missed. A block scan of
-  the same 640 devnet slots into a separate, empty database then produced
-  the same 23 rows, identical in every column.
-- **The mint-query gap, on a larger sample.** In the same run, over 40
-  mainnet slots, `getTransactionsForAddress` on the USDC mint returned
-  1,286 of the 1,456 transactions with a USDC transfer that the block scan
-  found, and none that the block scan missed.
+  run the consumer was stopped for 192 slots and restarted. It resumed from
+  its checkpoint and wrote the 13 transfers it had missed. A block scan of
+  the same 596 devnet slots into a separate, empty database then produced
+  the same 74 rows, identical in every column.
+- **The mint-query gap, on larger samples.** In the same run, over 40
+  mainnet slots, `getTransactionsForAddress` on the USDC mint returned 554
+  of the 627 transactions with a USDC transfer that the block scan found,
+  and none that the block scan missed. An earlier run of the same script
+  got 1,286 of 1,456.
 
 ## Known limitations
 

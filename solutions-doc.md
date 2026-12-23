@@ -10,7 +10,7 @@ Run two workers that write to one Postgres table through one decoder.
 
 A token is identified on Solana by its mint address, and "mint" below means the token. I did not recommend the cheaper-looking backfill, a transaction-history query by mint (`getTransactionsForAddress`), because I measured it and it misses transfers. The details are in "Backfilling history".
 
-The working code is in [`code/`](https://github.com/Julian-dev28/helius-token-transfer-indexer/tree/main/code) (TypeScript, 339 tests). The snippets below are taken from it, trimmed where marked. The last section lists what I verified against live Helius and what I could not. A recorded live run of the whole pipeline, with its output and a 75-second video, is in [RESULTS.md](https://github.com/Julian-dev28/helius-token-transfer-indexer/blob/main/RESULTS.md).
+The working code is in [`code/`](https://github.com/Julian-dev28/helius-token-transfer-indexer/tree/main/code) (TypeScript, 339 tests). The snippets below are taken from it, trimmed where marked. The last section lists what I verified against live Helius and what I could not. A recorded live run of the whole pipeline, with its output and a 77-second video, is in [RESULTS.md](https://github.com/Julian-dev28/helius-token-transfer-indexer/blob/main/RESULTS.md).
 
 ## Five Solana facts this design depends on
 
@@ -138,7 +138,7 @@ A conflict never changes a transfer. It can only fill in a missing timestamp. Al
 
 ## 3. Backfilling history
 
-**The obvious approach is incomplete.** `getTransactionsForAddress` is Helius's paginated history call, and querying it with the mint address looks ideal. But it returns transactions that reference that address, and a plain `Transfer` does not reference the mint (fact 2). I ran both approaches over the same mainnet slots three times. In the largest run (40 slots) the block scan found 1,456 transactions with USDC transfers, and the mint query returned 1,286 of them. The other runs missed 43 of 610 and 10 of 50, and the mint query never returned a transaction the block scan had missed. In the first run I checked every missed transaction, and none references the mint. The share moves with what is trading, but the gap is structural. I found no Helius history method that takes a mint and returns every transfer of it.
+**The obvious approach is incomplete.** `getTransactionsForAddress` is Helius's paginated history call, and querying it with the mint address looks ideal. But it returns transactions that reference that address, and a plain `Transfer` does not reference the mint (fact 2). I ran both approaches over the same mainnet slots four times. In the largest run (40 slots) the block scan found 1,456 transactions with USDC transfers, and the mint query returned 1,286 of them. The other runs missed 73 of 627, 43 of 610 and 10 of 50, and the mint query never returned a transaction the block scan had missed. In the first run I checked every missed transaction, and none references the mint. The share moves with what is trading, but the gap is structural. I found no Helius history method that takes a mint and returns every transfer of it.
 
 **So read every block.** `getBlocks` lists the slots that produced a block, and `getBlock` returns each one in full. Every transaction passes through the same decoder as the stream. The slot range is split into shards that run in parallel under one shared rate limiter.
 
@@ -202,12 +202,12 @@ One row per transfer instruction, not per transaction, so a swap that moves a to
 
 ## What I verified, and what I did not
 
-**Verified on live Helius (2026-12-20 to 2026-12-22).** The captured responses are saved in the repo and replayed by the test suite, with scripts to capture them again.
+**Verified on live Helius (2026-12-20 to 2026-12-23).** The captured responses are saved in the repo and replayed by the test suite, with scripts to capture them again.
 
 - **The decoder matches the chain.** For 118 successful mainnet transactions, the net USDC flow the decoder reports for each token account equals the balance change the chain recorded. This check is how I found the `Batch` instruction: 2 of 200 real transactions used it, and my first decoder ignored it. I then read the token program's source, which confirmed the byte layout and showed one valid case my parser rejected, now fixed.
-- **The backfill runs against mainnet.** In one run it located the 30-day start slot. In a separate run over 40 recent slots, into a real Postgres server, it wrote 3,449 USDC and USDT transfer rows, and a second run over the same slots did no work.
+- **The backfill runs against mainnet.** In one run it located the 30-day start slot. In a separate run over 40 recent slots, into a real Postgres server, it wrote 1,494 USDC and USDT transfer rows, and a second run over the same slots did no work.
 - **The streaming consumer runs against LaserStream on devnet.** Every row it wrote had a timestamp, and it shut down cleanly.
-- **Recovery loses nothing, checked against the backfill.** I stopped the consumer for 222 slots and restarted it. It resumed from its checkpoint and wrote the 6 transfers it had missed. I then block-scanned the same 640 devnet slots into a separate, empty database. The two tables held the same 23 rows, identical in every column.
+- **Recovery loses nothing, checked against the backfill.** I stopped the consumer for 192 slots and restarted it. It resumed from its checkpoint and wrote the 13 transfers it had missed. I then block-scanned the same 596 devnet slots into a separate, empty database. The two tables held the same 74 rows, identical in every column.
 - **The mint-query gap**, as described above.
 
 **Not verified.**

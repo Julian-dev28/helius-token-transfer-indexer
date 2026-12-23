@@ -50,12 +50,15 @@ const { rows } = await pool.query('SELECT DISTINCT signature FROM token_transfer
 await pool.end();
 const viaBlockScan = new Set(rows.map((r) => r.signature));
 
-console.log(`mint query returned ${returned} transactions that reference the USDC mint`);
-console.log('transactions with a USDC transfer, slots', from, 'to', to);
-console.table({
-  'found by block scan': viaBlockScan.size,
-  'found by mint query': viaMintQuery.size,
-  'found by both': [...viaMintQuery].filter((s) => viaBlockScan.has(s)).length,
-  'only block scan (mint query missed)': [...viaBlockScan].filter((s) => !viaMintQuery.has(s)).length,
-  'only mint query (block scan missed)': [...viaMintQuery].filter((s) => !viaBlockScan.has(s)).length,
-});
+const missedByMintQuery = [...viaBlockScan].filter((s) => !viaMintQuery.has(s)).length;
+const missedByBlockScan = [...viaMintQuery].filter((s) => !viaBlockScan.has(s)).length;
+const line = (label, n) => console.log(`  ${label.padEnd(34)}${String(n).padStart(6)}`);
+console.log(`the mint query returned ${returned} transactions that reference the USDC mint`);
+console.log(`transactions with a USDC transfer in slots ${from} to ${to}:`);
+line('found by the block scan:', viaBlockScan.size);
+line('found by the mint query:', viaMintQuery.size);
+line('found by both:', [...viaMintQuery].filter((s) => viaBlockScan.has(s)).length);
+line('missed by the mint query:', missedByMintQuery);
+line('missed by the block scan:', missedByBlockScan);
+// The block scan reads every transaction, so it must never miss one the mint query finds.
+if (missedByBlockScan > 0) process.exit(1);
